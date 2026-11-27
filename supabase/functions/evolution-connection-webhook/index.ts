@@ -430,10 +430,12 @@ const handleMessagesUpsert = async (ctx: WebhookContext) => {
         );
       }
 
-      // Cliente respondeu no contato inicial: zera o marco do FU0 (timer de 12h).
+      // Cliente respondeu no contato inicial: zera o marco do FU0 (timer de 12h)
+      // e, se o FU0 já foi enviado, cancela a 2ª tentativa (FU0b).
       try {
         await pauseContatoInicialFollowupOnCustomerReply(ctx.service, {
           customerPhone: message.customerPhone as string,
+          respondedAt: message.timestamp ?? new Date().toISOString(),
           tenantId: tenant.id,
         });
       } catch (pauseError) {
@@ -516,6 +518,32 @@ const handleMessagesUpsert = async (ctx: WebhookContext) => {
       webhookReady:
         automationSettings?.n8n_provision_status === "active" && Boolean(tenantWebhookUrl),
     });
+
+    // Persiste inbound antes do gate canForward para o FU0b detectar resposta
+    // mesmo quando a mensagem não é encaminhada ao n8n (ex.: número só de follow-up).
+    if (!message.fromMe && typeof message.text === "string" && message.text.trim().length > 0) {
+      try {
+        await persistAgentConversationMessage(ctx.service, {
+          connectionId: ctx.connection.id,
+          content: message.text,
+          customerPhone: message.customerPhone as string,
+          messageId: message.id,
+          metadata: {
+            customerName: message.customerName,
+            direction: "inbound",
+            messageType: message.type,
+            source: "whatsapp",
+          },
+          role: "human",
+          tenantId: tenant.id,
+        });
+      } catch (memoryError) {
+        console.error(
+          "agent_conversation_messages early insert failed:",
+          memoryError instanceof Error ? memoryError.message : memoryError,
+        );
+      }
+    }
 
     if (!canForward && !forwardSurveyReply) {
       const skipMessage =
@@ -610,30 +638,6 @@ const handleMessagesUpsert = async (ctx: WebhookContext) => {
     }
 
     if (dedupeError) throw dedupeError;
-
-    if (!message.fromMe) {
-      try {
-        await persistAgentConversationMessage(ctx.service, {
-          connectionId: ctx.connection.id,
-          content: message.text as string,
-          customerPhone: message.customerPhone as string,
-          messageId: message.id,
-          metadata: {
-            customerName: message.customerName,
-            direction: "inbound",
-            messageType: message.type,
-            source: "whatsapp",
-          },
-          role: "human",
-          tenantId: tenant.id,
-        });
-      } catch (memoryError) {
-        console.error(
-          "agent_conversation_messages insert failed:",
-          memoryError instanceof Error ? memoryError.message : memoryError,
-        );
-      }
-    }
 
     const forwardResult = await forwardToN8n(n8nPayload, tenantWebhookUrl as string);
 

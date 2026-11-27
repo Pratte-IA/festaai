@@ -262,27 +262,31 @@ Deno.serve(async (req) => {
 
     // FU0b (2ª tentativa): 6h após o FU0, ainda sem retorno do cliente.
     // Envia mensagem curta e move o lead para Perdido. Mesmo horário comercial.
+    // Exclui pausado_resposta (cliente já respondeu após o FU0).
     let fu0bCandidates: Array<{
       id: number;
       tenant_id: number;
       followup_0_enviado_em: string | null;
+      followup_status?: string | null;
       status_interno?: string;
     }> = [];
 
     if (fu0WithinBusinessHours) {
       const { data, error: fu0bListError } = await supabase
         .from("eventos")
-        .select("id, tenant_id, followup_0_enviado_em, status_interno")
+        .select("id, tenant_id, followup_0_enviado_em, followup_status, status_interno")
         .eq("funil", "vendas")
         .eq("etapa", "contato_inicial")
         .not("followup_0_enviado_em", "is", null)
-        .is("followup_0b_enviado_em", null);
+        .is("followup_0b_enviado_em", null)
+        .or("followup_status.is.null,followup_status.neq.pausado_resposta");
 
       if (fu0bListError) throw fu0bListError;
       fu0bCandidates = data ?? [];
     }
 
     const fu0bActive = fu0bCandidates.filter((evento) => {
+      if (evento.followup_status === "pausado_resposta") return false;
       const status = evento.status_interno;
       return !status || !inactiveStatuses.has(status);
     });

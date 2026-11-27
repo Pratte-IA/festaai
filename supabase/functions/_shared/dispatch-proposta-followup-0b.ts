@@ -2,7 +2,7 @@ import { resolveEventoUnitId } from "./tenant-unit.ts";
 import { persistAgentOutboundAutomationMessage } from "./agent-memory.ts";
 import { resolveAutomationConnectionId } from "./automation-bindings.ts";
 import { formatCompanyDisplayName } from "./company-display-name.ts";
-import { resolveContatoInicialAwaitingReplySince } from "./contato-inicial-followup.ts";
+import { customerRepliedAfterFollowup0 } from "./contato-inicial-followup.ts";
 import { sendEvolutionTextMessage } from "./evolution-send-text.ts";
 import { resolveWhatsAppPhoneForOutbound } from "./phone.ts";
 import {
@@ -130,7 +130,7 @@ export const dispatchPropostaFollowup0b = async (
   const { data: evento, error: eventoError } = await admin
     .from("eventos")
     .select(
-      "id, cliente_nome, cliente_telefone, etapa, followup_0_enviado_em, followup_0b_enviado_em, funil, status_interno",
+      "id, cliente_nome, cliente_telefone, etapa, followup_0_enviado_em, followup_0b_enviado_em, followup_resposta_cliente_em, followup_status, funil, status_interno",
     )
     .eq("tenant_id", input.tenant.id)
     .eq("id", input.eventoId)
@@ -189,13 +189,19 @@ export const dispatchPropostaFollowup0b = async (
     };
   }
 
-  // Se o cliente respondeu após o FU0 (última mensagem no histórico é humana),
-  // não envia o FU0b nem move para perdido.
-  const awaitingSince = await resolveContatoInicialAwaitingReplySince(admin, {
+  // Qualquer resposta humana após o FU0 cancela a 2ª tentativa — inclusive se
+  // o agente (AI) falou depois. Flag pausado_resposta + históricos agent/n8n.
+  const alreadyReplied = await customerRepliedAfterFollowup0(admin, {
     customerPhone: typeof evento.cliente_telefone === "string" ? evento.cliente_telefone : null,
+    followup0EnviadoEm: evento.followup_0_enviado_em as string,
+    followupRespostaClienteEm:
+      typeof evento.followup_resposta_cliente_em === "string"
+        ? evento.followup_resposta_cliente_em
+        : null,
+    followupStatus: typeof evento.followup_status === "string" ? evento.followup_status : null,
     tenantId: input.tenant.id,
   });
-  if (!awaitingSince) {
+  if (alreadyReplied) {
     return {
       dispatched: false,
       errorMessage: null,
