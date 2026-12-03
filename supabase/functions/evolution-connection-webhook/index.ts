@@ -7,8 +7,10 @@ import {
   isInboundCustomerReplyMessage,
   isMediaMessageType,
   isMessagesUpsertEvent,
+  isStaleInboundMessage,
   parseEvolutionMessages,
   shouldSkipMessage,
+  STALE_INBOUND_SKIP_REASON,
 } from "../_shared/evolution-message.ts";
 import { isKnownAutomationOutboundMessage } from "../_shared/is-known-automation-outbound.ts";
 import { ensureVendasLeadFromWhatsapp } from "../_shared/ensure-vendas-lead.ts";
@@ -545,7 +547,30 @@ const handleMessagesUpsert = async (ctx: WebhookContext) => {
       }
     }
 
-    if (!canForward && !forwardSurveyReply) {
+    const wouldForward = canForward || forwardSurveyReply;
+    if (wouldForward && isStaleInboundMessage(message.timestamp)) {
+      await logAutomationDispatch(ctx, {
+        connectionId: ctx.connection.id,
+        customerPhone: message.customerPhone,
+        direction: "inbound_to_n8n",
+        errorMessage: STALE_INBOUND_SKIP_REASON,
+        event: ctx.eventName,
+        messageId: message.id,
+        n8nStatus: "skipped",
+        payload: {
+          message: {
+            customerPhone: message.customerPhone,
+            id: message.id,
+            timestamp: message.timestamp,
+          },
+          tenant: { id: tenant.id, slug: tenant.slug },
+        },
+      });
+      await logWebhookIngest(ctx, "skipped", STALE_INBOUND_SKIP_REASON);
+      continue;
+    }
+
+    if (!wouldForward) {
       const skipMessage =
         atendimentoConnectionId === null
           ? "Automação de Atendimento sem número WhatsApp vinculado."

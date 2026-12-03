@@ -464,3 +464,23 @@ export const isMessagesUpsertEvent = (eventName: string | null): boolean =>
 
 export const isConnectionUpdateEvent = (eventName: string | null): boolean =>
   eventName === "CONNECTION_UPDATE" || eventName === "connection.update";
+
+/** Idade máxima para encaminhar inbound ao n8n (backlog pós-reconnect Baileys). */
+export const N8N_INBOUND_MAX_AGE_MS = 10 * 60 * 1000;
+
+export const STALE_INBOUND_SKIP_REASON = "mensagem antiga / backlog reconnect";
+
+/**
+ * True quando o timestamp da mensagem é conhecido e mais antigo que maxAgeMs.
+ * Sem timestamp válido → false (não bloqueia; assume entrega em tempo real).
+ */
+export const isStaleInboundMessage = (
+  timestamp: string | null | undefined,
+  maxAgeMs: number = N8N_INBOUND_MAX_AGE_MS,
+  nowMs: number = Date.now(),
+): boolean => {
+  if (typeof timestamp !== "string" || !timestamp.trim()) return false;
+  const parsed = Date.parse(timestamp);
+  if (Number.isNaN(parsed)) return false;
+  return nowMs - parsed > maxAgeMs;
+};

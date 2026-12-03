@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   extractReplyTo,
+  isStaleInboundMessage,
+  N8N_INBOUND_MAX_AGE_MS,
   parseEvolutionMessages,
 } from "./evolution-message.ts";
 import {
@@ -370,5 +372,27 @@ describe("evolution-message replyTo", () => {
       type: "extendedTextMessage",
       participant: "554891664516@s.whatsapp.net",
     });
+  });
+});
+
+describe("isStaleInboundMessage", () => {
+  const now = Date.parse("2026-12-03T12:00:00.000Z");
+
+  it("retorna false sem timestamp (não bloqueia tempo real)", () => {
+    expect(isStaleInboundMessage(null, N8N_INBOUND_MAX_AGE_MS, now)).toBe(false);
+    expect(isStaleInboundMessage(undefined, N8N_INBOUND_MAX_AGE_MS, now)).toBe(false);
+    expect(isStaleInboundMessage("", N8N_INBOUND_MAX_AGE_MS, now)).toBe(false);
+  });
+
+  it("retorna false para mensagem recente (< 10 min)", () => {
+    expect(
+      isStaleInboundMessage("2026-12-03T11:55:00.000Z", N8N_INBOUND_MAX_AGE_MS, now),
+    ).toBe(false);
+  });
+
+  it("retorna true para backlog ≥ 10 min", () => {
+    expect(
+      isStaleInboundMessage("2026-12-03T11:49:59.000Z", N8N_INBOUND_MAX_AGE_MS, now),
+    ).toBe(true);
   });
 });
