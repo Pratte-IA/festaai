@@ -28,7 +28,7 @@ const fetchCalendarMonth = async (
     .from("eventos")
     .select("*")
     .eq("tenant_id", tenantId)
-    .eq("funil", "festa")
+    .in("funil", ["festa", "executadas"])
     .eq("tipo_evento", "festa")
     .gte("data_evento", start)
     .lte("data_evento", end)

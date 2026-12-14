@@ -20,7 +20,7 @@ const baseEvento = (overrides: Partial<Evento>): Evento =>
   }) as Evento;
 
 describe("buildMonthDays", () => {
-  it("trava a agenda apenas para festas fechadas (funil Festa, contrato assinado)", () => {
+  it("trava a agenda para festas fechadas e mantem executadas no calendario", () => {
     const days = buildMonthDays(2026, 3, [
       baseEvento({ id: 1, funil: "festa", data_evento: "2026-04-19" }),
       baseEvento({
@@ -50,8 +50,8 @@ describe("buildMonthDays", () => {
     expect(day20?.festas).toHaveLength(0);
     expect(day20?.visitas).toHaveLength(0);
 
-    expect(day21?.status).toBe("disponivel");
-    expect(day21?.festas).toHaveLength(0);
+    expect(day21?.status).toBe("reservado");
+    expect(day21?.festas).toHaveLength(1);
     expect(day21?.visitas).toHaveLength(0);
   });
 

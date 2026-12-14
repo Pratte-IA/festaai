@@ -10,12 +10,13 @@ export const isInactiveEvento = (evento: Evento): boolean =>
   evento.status_interno === "cancelado";
 
 /**
- * Festa com contrato assinado (funil Festa) — aparece no calendário e trava a agenda.
+ * Festa com contrato assinado (funil Festa) ou já realizada (funil Executadas) —
+ * aparece no calendário e trava a agenda (histórico permanece na agenda).
  */
 export const isScheduledPartyEvento = (evento: Evento): boolean =>
   !isInactiveEvento(evento) &&
   evento.tipo_evento === "festa" &&
-  evento.funil === "festa";
+  (evento.funil === "festa" || evento.funil === "executadas");
 
 /**
  * Visita agendada (funil Vendas, tipo visita) — aparece no calendário, mas não trava a agenda.
